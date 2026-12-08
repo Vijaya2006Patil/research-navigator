@@ -14,7 +14,7 @@ else:
 
     response = requests.get(
         url,
-        params={"key": api_key},
+        headers={"x-goog-api-key": api_key},
         timeout=30
     )
 

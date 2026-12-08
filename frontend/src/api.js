@@ -1,6 +1,9 @@
 
 // All communication with the Flask REST API lives here.
-const BASE = import.meta.env.VITE_API_URL || "/api";
+const configuredBase = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const BASE = configuredBase
+  ? (configuredBase.endsWith("/api") ? configuredBase : `${configuredBase}/api`)
+  : "/api";
 
 // Each browser gets a unique ID for its saved plans.
 function userId() {
@@ -113,5 +116,5 @@ export function downloadBlob(blob, filename) {
   a.click();
   a.remove();
 
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

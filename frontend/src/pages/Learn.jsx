@@ -9,29 +9,6 @@ const LEVELS = [
   ["advanced", "Advanced", "I have published or I am a postgraduate"],
 ];
 
-const GUIDES = [
-  ["Dr. Vinayak Telasang Sir", "9620152576", "tel:9620152576"],
-  ["Dr. Varun Sarvade", "8277169183", "tel:8277169183"],
-  ["Dr. Visvesvaraya C Hallur", "+91 70190 68308", "tel:+917019068308"],
-];
-
-function GuideContacts() {
-  return (
-    <section id="guides" className="block">
-      <h2>Guides for students</h2>
-      <p>For student reference, contact a guide for research-related support.</p>
-      <div className="guide-grid">
-        {GUIDES.map(([name, phone, href]) => (
-          <article className="card guide-card" key={name}>
-            <h3>{name}</h3>
-            <a href={href}>{phone}</a>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 const CONTENT = {
   beginner: {
     what: "A research paper is a written report that shares something you found out about a topic. It explains the question you asked, how you looked for the answer, what you found and why it matters. Other people can read it, check it and build on it.",
@@ -85,7 +62,6 @@ const SECTIONS = [
   ["steps", "Steps involved"],
   ["start", "How to start"],
   ["opportunities", "Research opportunities"],
-  ["guides", "Guides for students"],
   ["dos", "Do's"],
   ["donts", "Don'ts"],
   ["rules", "Rules to follow"],
@@ -156,7 +132,6 @@ export default function Learn() {
               </button>
             ))}
           </div>
-          <GuideContacts />
         </div>
       </section>
     );
@@ -246,7 +221,6 @@ export default function Learn() {
             <AskAI topic="Rules and ethics of academic research" level={level} />
           </section>
 
-          <GuideContacts />
         </div>
       </div>
     </section>
