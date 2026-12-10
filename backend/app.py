@@ -9,10 +9,12 @@ from functools import wraps
 import io
 import json
 import os
+import random
 import re
 import secrets
 import sqlite3
 import time
+import threading
 import uuid
 from xml.sax.saxutils import escape
 
@@ -35,6 +37,10 @@ load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash").strip()
+GEMINI_HTTP = requests.Session()
+GEMINI_MODEL_COOLDOWNS = {}
+GEMINI_COOLDOWN_LOCK = threading.Lock()
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 MONGO_DB = os.getenv("MONGO_DB", "research_navigator")
 OPENALEX_EMAIL = os.getenv("OPENALEX_EMAIL", "")
@@ -93,9 +99,16 @@ def init_sqlite():
                 id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                designation TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             )"""
         )
+        account_columns = {row[1] for row in conn.execute("PRAGMA table_info(accounts)")}
+        if "name" not in account_columns:
+            conn.execute("ALTER TABLE accounts ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+        if "designation" not in account_columns:
+            conn.execute("ALTER TABLE accounts ADD COLUMN designation TEXT NOT NULL DEFAULT ''")
 
 
 init_sqlite()
@@ -117,21 +130,32 @@ except PyMongoError as err:
 # --------------------------------------------------------------------------
 def public_user(user):
     user_id = user.get("_id", user.get("id"))
-    return {"id": str(user_id), "email": user["email"]}
+    return {
+        "id": str(user_id),
+        "email": user["email"],
+        "name": user.get("name", ""),
+        "designation": user.get("designation", ""),
+    }
 
 
 @app.post("/api/auth/register")
 def register():
     data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()[:120]
+    designation = str(data.get("designation") or "").strip()[:120]
     email = str(data.get("email") or "").strip().lower()
     password = str(data.get("password") or "")
 
+    if not name or not designation:
+        return jsonify(error="Enter your name and designation."), 400
     if not email or "@" not in email or len(email) > 254:
         return jsonify(error="Enter a valid email address."), 400
     if len(password) < 8:
         return jsonify(error="Password must contain at least 8 characters."), 400
 
     user = {
+        "name": name,
+        "designation": designation,
         "email": email,
         "password_hash": generate_password_hash(password),
         "created_at": datetime.datetime.now(datetime.timezone.utc),
@@ -153,8 +177,8 @@ def register():
         try:
             with sqlite3.connect(SQLITE_PATH) as conn:
                 conn.execute(
-                    "INSERT INTO accounts (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                    (user["id"], email, user["password_hash"], user["created_at"].isoformat()),
+                    "INSERT INTO accounts (id, email, password_hash, name, designation, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (user["id"], email, user["password_hash"], name, designation, user["created_at"].isoformat()),
                 )
         except sqlite3.IntegrityError:
             return jsonify(error="This email is already registered."), 409
@@ -175,7 +199,7 @@ def login():
         with sqlite3.connect(SQLITE_PATH) as conn:
             conn.row_factory = sqlite3.Row
             row = conn.execute(
-                "SELECT id, email, password_hash FROM accounts WHERE email = ?",
+                "SELECT id, email, password_hash, name, designation FROM accounts WHERE email = ?",
                 (email,),
             ).fetchone()
         user = dict(row) if row else None
@@ -205,7 +229,7 @@ def current_user():
         with sqlite3.connect(SQLITE_PATH) as conn:
             conn.row_factory = sqlite3.Row
             row = conn.execute(
-                "SELECT id, email FROM accounts WHERE id = ?",
+                "SELECT id, email, name, designation FROM accounts WHERE id = ?",
                 (user_id,),
             ).fetchone()
         user = dict(row) if row else None
@@ -223,6 +247,43 @@ def login_required(view):
             return jsonify(error="Please sign in to use this feature."), 401
         return view(*args, **kwargs)
     return wrapped
+
+
+@app.patch("/api/auth/profile")
+@login_required
+def update_profile():
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()[:120]
+    designation = str(data.get("designation") or "").strip()[:120]
+    if not name or not designation:
+        return jsonify(error="Enter both your name and designation."), 400
+
+    user_id = session.get("user_id")
+    if STORAGE_BACKEND == "mongodb":
+        try:
+            oid = ObjectId(user_id)
+        except InvalidId:
+            session.clear()
+            return jsonify(error="Please sign in again."), 401
+        users.update_one({"_id": oid}, {"$set": {"name": name, "designation": designation}})
+        user = users.find_one({"_id": oid})
+    else:
+        with sqlite3.connect(SQLITE_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute(
+                "UPDATE accounts SET name = ?, designation = ? WHERE id = ?",
+                (name, designation, user_id),
+            )
+            row = conn.execute(
+                "SELECT id, email, name, designation FROM accounts WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+        user = dict(row) if row else None
+
+    if not user:
+        session.clear()
+        return jsonify(error="Account not found. Please sign in again."), 401
+    return jsonify(message="Profile updated.", user=public_user(user))
 
 
 @app.post("/api/auth/logout")
@@ -261,7 +322,6 @@ def handle_requests(err):
 def call_gemini(contents, system=None, json_mode=False, temperature=0.4, max_tokens=4096):
     if not GEMINI_API_KEY:
         raise GeminiError("GEMINI_API_KEY is not set. Add it to backend/.env and restart the server.")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     body = {
         "contents": contents,
         "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens},
@@ -271,28 +331,68 @@ def call_gemini(contents, system=None, json_mode=False, temperature=0.4, max_tok
     if json_mode:
         body["generationConfig"]["responseMimeType"] = "application/json"
 
-    res = None
-    for attempt in range(3):
-        res = requests.post(
-            url,
-            headers={"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"},
-            json=body,
-            timeout=90,
-        )
-        if res.status_code != 503 or attempt == 2:
+    models = list(dict.fromkeys(model for model in (GEMINI_MODEL, GEMINI_FALLBACK_MODEL) if model))
+    now = time.monotonic()
+    with GEMINI_COOLDOWN_LOCK:
+        models.sort(key=lambda model: GEMINI_MODEL_COOLDOWNS.get(model, 0) > now)
+
+    read_timeout = 60 if max_tokens > 4096 else 40
+    last_status = None
+    last_exception = None
+    data = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        model_attempts = 2 if model == GEMINI_MODEL else 1
+        for attempt in range(model_attempts):
+            try:
+                res = GEMINI_HTTP.post(
+                    url,
+                    headers={"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"},
+                    json=body,
+                    timeout=(5, read_timeout),
+                )
+                last_status = res.status_code
+                last_exception = None
+                if res.status_code == 200:
+                    data = res.json()
+                    with GEMINI_COOLDOWN_LOCK:
+                        GEMINI_MODEL_COOLDOWNS.pop(model, None)
+                    break
+                if res.status_code == 429:
+                    raise GeminiError("Gemini rate limit reached. Please wait a moment and try again.")
+                if res.status_code in (400, 403):
+                    app.logger.error("Gemini rejected request (%s) on model %s.", res.status_code, model)
+                    raise GeminiError("Gemini rejected the request. Check the API key, model, and request settings.")
+                if res.status_code not in (404, 500, 502, 503, 504):
+                    app.logger.error("Gemini API error %s on model %s: %s", res.status_code, model, res.text[:300])
+                    raise GeminiError(f"Gemini API error ({res.status_code}). Please try again.")
+                app.logger.warning("Gemini model %s returned %s; trying a recovery path.", model, res.status_code)
+            except (requests.Timeout, requests.ConnectionError) as err:
+                last_exception = err
+                last_status = None
+                app.logger.warning("Gemini request to %s timed out or disconnected; trying a recovery path.", model)
+            except GeminiError:
+                raise
+            except (ValueError, requests.RequestException) as err:
+                last_exception = err
+                last_status = None
+                app.logger.warning("Gemini request to %s failed: %s", model, type(err).__name__)
+
+            if attempt + 1 < model_attempts and last_exception is None:
+                time.sleep(0.25 + random.random() * 0.25)
+            elif attempt + 1 == model_attempts or last_exception is not None:
+                with GEMINI_COOLDOWN_LOCK:
+                    GEMINI_MODEL_COOLDOWNS[model] = time.monotonic() + 20
+                if last_exception is not None:
+                    break
+        if data is not None:
             break
-        app.logger.warning("Gemini is temporarily unavailable (503); retrying attempt %s/3.", attempt + 2)
-        time.sleep(attempt + 1)
-    if res.status_code != 200:
-        app.logger.error("Gemini error %s: %s", res.status_code, res.text[:500])
-        if res.status_code in (400, 403):
-            raise GeminiError("Gemini rejected the request. Check GEMINI_API_KEY and GEMINI_MODEL in backend/.env.")
-        if res.status_code == 429:
-            raise GeminiError("Gemini rate limit reached. Please wait a moment and try again.")
-        if res.status_code == 503:
-            raise GeminiError("Gemini is temporarily unavailable after several retries. Please wait a minute and try again.")
-        raise GeminiError(f"Gemini API error ({res.status_code}). Please try again.")
-    data = res.json()
+
+    if data is None:
+        if last_status in (404, 500, 502, 503, 504) or last_exception:
+            raise GeminiError("Gemini is temporarily overloaded or unreachable. Please retry shortly.")
+        raise GeminiError("Gemini could not complete this request. Please try again.")
+
     try:
         parts = data["candidates"][0]["content"]["parts"]
         text = "".join(p.get("text", "") for p in parts).strip()
@@ -331,34 +431,64 @@ def reconstruct_abstract(index):
     return " ".join(words[pos] for pos in sorted(words))[:5000]
 
 
-def search_openalex(query, limit=5):
+def search_openalex(query, limit=5, sort="relevance_score:desc", from_year=None, to_year=None):
+    # OpenAlex allows up to 200 results on a single works request.
+    try:
+        limit = max(1, min(int(limit), 200))
+    except (TypeError, ValueError):
+        limit = 5
+    allowed_sorts = {
+        "relevance": "relevance_score:desc",
+        "newest": "publication_year:desc",
+        "cited": "cited_by_count:desc",
+    }
     params = {
         "search": query[:300],
         "per-page": limit,
+        "sort": allowed_sorts.get(sort, allowed_sorts["relevance"]),
         "select": "id,title,publication_year,cited_by_count,doi,authorships,primary_location,open_access,abstract_inverted_index",
     }
+    date_filters = []
+    if from_year:
+        date_filters.append(f"from_publication_date:{int(from_year)}-01-01")
+    if to_year:
+        date_filters.append(f"to_publication_date:{int(to_year)}-12-31")
+    if date_filters:
+        params["filter"] = ",".join(date_filters)
     if OPENALEX_EMAIL:
         params["mailto"] = OPENALEX_EMAIL
     res = requests.get("https://api.openalex.org/works", params=params, timeout=20)
     res.raise_for_status()
     papers = []
     for w in res.json().get("results", []):
-        if not w.get("title"):
+        title = str(w.get("title") or "").strip()
+        year = w.get("publication_year")
+        work_id = str(w.get("id") or "")
+        # Only return source-backed records with enough bibliographic data to
+        # verify the work. Never fill missing records with generated examples.
+        if (
+            not title
+            or not isinstance(year, int)
+            or not re.fullmatch(r"https://openalex\.org/W[0-9A-Z]+", work_id)
+        ):
             continue
         loc = w.get("primary_location") or {}
         oa = w.get("open_access") or {}
+        paper_url = w.get("doi") or loc.get("landing_page_url") or work_id
+        if not isinstance(paper_url, str) or not paper_url.startswith(("https://", "http://")):
+            paper_url = work_id
         authors = [
             (a.get("author") or {}).get("display_name")
             for a in (w.get("authorships") or [])[:3]
         ]
         papers.append(
             {
-                "id": w.get("id"),
-                "title": w["title"],
-                "year": w.get("publication_year"),
+                "id": work_id,
+                "title": title,
+                "year": year,
                 "citations": w.get("cited_by_count", 0),
                 "authors": [a for a in authors if a],
-                "url": w.get("doi") or loc.get("landing_page_url") or w.get("id"),
+                "url": paper_url,
                 "open_access_url": oa.get("oa_url"),
                 "abstract": reconstruct_abstract(w.get("abstract_inverted_index")),
             }
@@ -372,7 +502,31 @@ def papers_route():
     q = (request.args.get("q") or "").strip()
     if len(q) < 3:
         return jsonify(error="Type at least 3 characters to search."), 400
-    return jsonify(papers=search_openalex(q, 8))
+    sort = request.args.get("sort", "relevance")
+    max_paper_year = 2026
+    years = {}
+    for key in ("from_year", "to_year"):
+        raw = (request.args.get(key) or "").strip()
+        if not raw:
+            years[key] = None
+            continue
+        if not raw.isdigit() or not 1900 <= int(raw) <= max_paper_year:
+            return jsonify(error=f"Enter a year from 1900 to {max_paper_year}."), 400
+        years[key] = int(raw)
+    years["to_year"] = min(years["to_year"] or max_paper_year, max_paper_year)
+    if years["from_year"] and years["to_year"] and years["from_year"] > years["to_year"]:
+        return jsonify(error="The starting year must be before or equal to the ending year."), 400
+    # Apply the year bounds to both the OpenAlex query and the returned
+    # publication_year field, so records newer than 2026 cannot leak through
+    # if an external record has a date that disagrees with its year metadata.
+    papers = search_openalex(q, 200, sort, years["from_year"], years["to_year"])
+    papers = [
+        paper for paper in papers
+        if 1900 <= paper["year"] <= max_paper_year
+        and (years["from_year"] is None or paper["year"] >= years["from_year"])
+        and paper["year"] <= years["to_year"]
+    ]
+    return jsonify(papers=papers)
 
 
 # --------------------------------------------------------------------------
@@ -640,8 +794,6 @@ def generate_plan():
         return jsonify(error="Please choose a domain, enter a title (5+ characters) and describe the problem (20+ characters)."), 400
     level = d.get("level") if d.get("level") in LEVEL_GUIDE else "Beginner"
     goal = str(d.get("goal") or "Mini project report")[:60]
-    extra_label = str(d.get("extra_label") or "Additional detail")[:120]
-    extra = str(d.get("extra") or "Not provided")[:500]
     try:
         weeks = max(2, min(int(d.get("duration_weeks", 12)), 52))
     except (TypeError, ValueError):
@@ -650,7 +802,7 @@ def generate_plan():
     prompt = (
         "Create a personalised, realistic research roadmap for this student.\n\n"
         f"- Domain: {domain}\n- Title / idea: {title}\n- Problem statement: {problem}\n"
-        f"- {extra_label}: {extra}\n- Student level: {level}\n- Final goal: {goal}\n- Time available: {weeks} weeks\n\n"
+        f"- Student level: {level}\n- Final goal: {goal}\n- Time available: {weeks} weeks\n\n"
         "Rules:\n"
         "- Tailor everything to THIS domain, title, problem, level and goal. It must not be a generic template.\n"
         f"- Level guidance: {LEVEL_GUIDE[level]}\n"
@@ -673,13 +825,35 @@ def generate_plan():
         raise GeminiError("The AI returned a plan in an unexpected format. Please click Generate again.")
 
     try:
-        papers = search_openalex(plan["refined_title"] or title, 5)
+        papers = search_openalex(
+            plan["refined_title"] or title,
+            200,
+            "relevance",
+            to_year=2026,
+        )
+        papers = [paper for paper in papers if paper["year"] <= 2026]
+        papers = papers[:20]
+        if len(papers) < 20:
+            # A focused title may match fewer than 20 records. Broaden to the
+            # student's domain and fill the remaining slots with distinct,
+            # verified OpenAlex works from 2026 or earlier.
+            try:
+                broader = search_openalex(domain, 200, "relevance", to_year=2026)
+                known_ids = {paper["id"] for paper in papers}
+                for paper in broader:
+                    if paper["year"] <= 2026 and paper["id"] not in known_ids:
+                        papers.append(paper)
+                        known_ids.add(paper["id"])
+                        if len(papers) == 20:
+                            break
+            except requests.RequestException:
+                pass
     except requests.RequestException:
         papers = []
 
     return jsonify(
         title=title, domain=domain, level=level, goal=goal, duration_weeks=weeks,
-        problem=problem, extra_label=extra_label, extra=extra, plan=plan, papers=papers,
+        problem=problem, plan=plan, papers=papers,
     )
 
 
@@ -723,8 +897,6 @@ def save_plan():
         "goal": str(d.get("goal", ""))[:60],
         "duration_weeks": d.get("duration_weeks"),
         "problem": str(d.get("problem", ""))[:2000],
-        "extra_label": str(d.get("extra_label", ""))[:120],
-        "extra": str(d.get("extra", ""))[:500],
         "plan": d["plan"],
         "papers": d.get("papers") or [],
         "created_at": datetime.datetime.now(datetime.timezone.utc),
@@ -910,6 +1082,7 @@ def health():
         status="ok",
         gemini_configured=bool(GEMINI_API_KEY),
         model=GEMINI_MODEL,
+        fallback_model=GEMINI_FALLBACK_MODEL,
         storage=STORAGE_BACKEND,
     )
 

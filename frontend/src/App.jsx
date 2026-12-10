@@ -40,7 +40,10 @@ function ProtectedApp() {
         </Routes>
       </main>
       <footer className="footer">
-        <div className="container">Research Navigator - a guide for students doing their first research paper.</div>
+        <div className="container footer-content">
+          <p>Research Navigator - a guide for students doing their first research paper.</p>
+          <p className="footer-team"><strong>Team members:</strong> Vijaya Patil, Rohini Ambalajeri, Manjunath Jalikatti, Vishwanath Hiremath</p>
+        </div>
       </footer>
       <ChatBot />
     </>

@@ -3,80 +3,57 @@ import { Link, useLocation } from "react-router-dom";
 import { api, downloadBlob } from "../api.js";
 import { useChatContext } from "../chatContext.jsx";
 import PlanView from "../components/PlanView.jsx";
+import PageHero from "../components/PageHero.jsx";
 
-// Each domain changes the hints and the extra question shown in the form.
+// Each domain provides a sample title and problem-statement hint.
 const DOMAINS = {
   "Artificial Intelligence & Machine Learning": {
     title: "Detecting AI-generated images using transfer learning",
     problem: "What problem are you solving, and why do current approaches fall short?",
-    extraLabel: "Dataset or data source you plan to use",
-    extra: "e.g. a public Kaggle dataset, CIFAR-10, or data you will collect",
   },
   "Computer Science & Software Engineering": {
     title: "A web platform that guides students through research",
     problem: "What problem do users face, and what system will you build or study?",
-    extraLabel: "Technologies or platforms you plan to use",
-    extra: "e.g. React, Flask, MongoDB",
   },
   "Data Science & Analytics": {
     title: "Predicting student dropout from academic records",
     problem: "What question will the data answer, and who will use the answer?",
-    extraLabel: "Data source and size",
-    extra: "e.g. a university dataset of about 5,000 students",
   },
   "Cybersecurity": {
-    title: "Detecting phishing websites using machine learning",
-    problem: "What threat are you studying, and what weakness in current defences are you addressing?",
-    extraLabel: "Threat model or attack type",
-    extra: "e.g. phishing URLs, SQL injection, malware",
+    title: "Improving security event detection using machine learning",
+    problem: "What security problem are you trying to solve, and why do current approaches fall short?",
   },
   "IoT & Embedded Systems": {
     title: "Low-cost soil moisture monitoring for small farms",
     problem: "What do you want to measure or control, and what is difficult about it today?",
-    extraLabel: "Hardware you have or plan to use",
-    extra: "e.g. ESP32, Arduino, Raspberry Pi, sensors",
   },
   "Healthcare & Biomedical": {
     title: "Early detection of diabetic retinopathy from retinal images",
     problem: "What clinical or health problem are you addressing, and for whom?",
-    extraLabel: "Will you use patient data or human participants? Describe.",
-    extra: "e.g. public anonymised dataset only; no human participants",
   },
   "Electronics & Communication": {
     title: "Energy-efficient routing in wireless sensor networks",
     problem: "Which performance problem in the system or network are you tackling?",
-    extraLabel: "Tools or simulators you plan to use",
-    extra: "e.g. MATLAB, NS-3, Multisim",
   },
   "Mechanical & Civil Engineering": {
     title: "Effect of fly ash on the strength of concrete",
     problem: "Which material, structure or process are you studying, and what do you want to improve?",
-    extraLabel: "Testing or simulation method",
-    extra: "e.g. lab tests, ANSYS simulation",
   },
   "Environmental Science": {
     title: "Urban air quality trends in Indian metro cities",
     problem: "Which environmental issue are you studying, and in which place or period?",
-    extraLabel: "Study area and data source",
-    extra: "e.g. CPCB air quality data, Bengaluru, 2018-2024",
   },
   "Education & Social Sciences": {
     title: "Impact of online learning on student motivation",
     problem: "Which group of people are you studying, and what do you want to understand?",
-    extraLabel: "Target group and sample size",
-    extra: "e.g. 100 undergraduate students, survey",
   },
   "Business & Management": {
     title: "Factors affecting customer loyalty in online food delivery",
     problem: "Which business question are you studying, and what decision will it help?",
-    extraLabel: "Method and sample",
-    extra: "e.g. questionnaire to 150 customers",
   },
   "Other": {
     title: "Your research title",
     problem: "What problem are you trying to solve or understand?",
-    extraLabel: "Anything else that is important",
-    extra: "e.g. tools, data, people involved",
   },
 };
 
@@ -84,7 +61,7 @@ const GOALS = ["Mini project report", "Conference paper", "Journal paper", "Thes
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 const WEEKS = [4, 8, 12, 16, 24, 36];
 
-const EMPTY = { domain: "", customDomain: "", title: "", problem: "", extra: "", level: "Beginner", goal: GOALS[0], weeks: 12 };
+const EMPTY = { domain: "", customDomain: "", title: "", problem: "", level: "Beginner", goal: GOALS[0], weeks: 12 };
 
 export default function MyPlan() {
   const location = useLocation();
@@ -134,8 +111,6 @@ export default function MyPlan() {
         domain: domainName,
         title: form.title.trim(),
         problem: form.problem.trim(),
-        extra: form.extra.trim(),
-        extra_label: cfg.extraLabel,
         level: form.level,
         goal: form.goal,
         duration_weeks: Number(form.weeks),
@@ -177,15 +152,15 @@ export default function MyPlan() {
   }
 
   return (
-    <section className="section">
-      <div className="container plan-layout">
-        <form className="form" onSubmit={generate} noValidate>
-          <h1>My plan</h1>
-          <p className="lead">Tell us about your research and get a roadmap made for you.</p>
+    <section className="section myplan-page">
+      <div className="container">
+        <PageHero image="plan" eyebrow="MAKE YOUR NEXT STEPS CLEAR" title="Build a plan that moves your idea forward." description="Tell us about your research and get a roadmap made for you." />
+        <div className="plan-layout">
+        <form className="form plan-form" onSubmit={generate} noValidate>
 
           <label className="field">
-            <span>1. Domain</span>
-            <select value={form.domain} onChange={set("domain")} required>
+                <span>1. Domain</span>
+            <select value={form.domain} onChange={(event) => setForm((current) => ({ ...current, domain: event.target.value }))} required>
               <option value="">Select your domain</option>
               {Object.keys(DOMAINS).map((d) => <option key={d}>{d}</option>)}
             </select>
@@ -207,10 +182,6 @@ export default function MyPlan() {
               <label className="field">
                 <span>3. Problem statement</span>
                 <textarea rows={4} value={form.problem} onChange={set("problem")} maxLength={2000} placeholder={cfg.problem} />
-              </label>
-              <label className="field">
-                <span>4. {cfg.extraLabel}</span>
-                <input value={form.extra} onChange={set("extra")} maxLength={500} placeholder={cfg.extra} />
               </label>
               <div className="field-row">
                 <label className="field">
@@ -256,6 +227,7 @@ export default function MyPlan() {
               <PlanView record={record} />
             </>
           )}
+        </div>
         </div>
       </div>
     </section>

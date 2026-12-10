@@ -67,8 +67,8 @@ export default function ChatBot() {
   return (
     <>
       {!open && (
-        <button className="chat-fab" onClick={() => setOpen(true)} aria-label="Open AI research assistant">
-          Ask AI
+        <button className="chat-fab" onClick={() => setOpen(true)} aria-label="Open AI research assistant" title="Open AI research assistant">
+          <img className="chat-fab-art" src="/assets/research-assistant-mascot.jpg" alt="" />
         </button>
       )}
       {open && (

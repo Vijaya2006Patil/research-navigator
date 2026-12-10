@@ -70,5 +70,6 @@ git push -u origin main
 ## Troubleshooting
 - **"GEMINI_API_KEY is not set"**: create `backend/.env` and restart Flask.
 - **"Gemini rejected the request"**: check the key, or set `GEMINI_MODEL` in `.env` to a model name currently listed in Google AI Studio.
+- Gemini calls use `GEMINI_FALLBACK_MODEL` after transient overloads; set it to another model enabled for your API key. Calls use short retries and briefly avoid a model that just returned a server error.
 - **Accounts or saved plans cannot be stored**: MongoDB is optional for local development; if it is unavailable when the backend starts, the backend automatically uses `backend/plans.sqlite3`. Restart Flask after changing database configuration.
 # research-navigator-

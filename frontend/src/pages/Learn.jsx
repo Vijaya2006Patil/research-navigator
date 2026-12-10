@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { api } from "../api.js";
 import { useChatContext } from "../chatContext.jsx";
+import PageHero from "../components/PageHero.jsx";
 
 const LEVELS = [
   ["beginner", "Beginner", "I am new to research"],
@@ -121,9 +122,8 @@ export default function Learn() {
   if (!level) {
     return (
       <section className="section">
-        <div className="container narrow">
-          <h1>Learn how research works</h1>
-          <p className="lead">First, choose your level. Everything on this page is then explained to suit you. You can change it any time.</p>
+        <div className="container learn-start">
+          <PageHero image="learn" eyebrow="YOUR RESEARCH FIELD GUIDE" title="Learn how research works." description="First, choose your level. Everything on this page is then explained to suit you. You can change it any time." />
           <div className="level-grid">
             {LEVELS.map(([key, name, desc]) => (
               <button key={key} className="card card-btn" onClick={() => setLevel(key)}>
@@ -159,7 +159,7 @@ export default function Learn() {
         </aside>
 
         <div className="learn-main">
-          <h1>Learn how research works</h1>
+          <PageHero image="learn" eyebrow="YOUR RESEARCH FIELD GUIDE" title="Learn how research works." description={`A guide shaped for your ${level} level.`} className="learn-banner" />
 
           <section id="what" className="block">
             <h2>What is a research paper?</h2>

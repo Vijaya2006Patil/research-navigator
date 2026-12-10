@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useChatContext } from "../chatContext.jsx";
+import PageHero from "../components/PageHero.jsx";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
@@ -45,12 +46,11 @@ export default function TopicFinder() {
   }
 
   return (
-    <section className="section">
-      <div className="container narrow">
-        <h1>Topic Finder</h1>
-        <p className="lead">Tell us your field, what interests you, and your skill level. Get focused research ideas with keywords and prerequisite skills.</p>
+    <section className="section topic-page">
+      <div className="container">
+        <PageHero image="topics" eyebrow="FROM CURIOSITY TO QUESTION" title="Find a topic worth exploring." description="Tell us your field, what interests you, and your skill level. Get focused research ideas with keywords and prerequisite skills." />
 
-        <form className="form topic-finder-form" onSubmit={findTopics}>
+        <form className="form topic-finder-form topic-form" onSubmit={findTopics}>
           <label className="field">
             <span>Your branch or field</span>
             <input value={form.branch} onChange={update("branch")} maxLength={120} placeholder="e.g. Computer science, biology, civil engineering" required />

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Illustration of software research with an AI network, code, and research notes">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07152d"/>
+      <stop offset=".58" stop-color="#0c2450"/>
+      <stop offset="1" stop-color="#103c78"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#102c5a"/>
+      <stop offset="1" stop-color="#091a39"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3bd2ff"/>
+      <stop offset="1" stop-color="#3478ff"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop offset="0" stop-color="#168cff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#168cff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse">
+      <path d="M38 0H0V38" fill="none" stroke="#6ab7ff" stroke-opacity=".08" stroke-width="1"/>
+    </pattern>
+    <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="800" rx="34" fill="url(#bg)"/>
+  <rect width="1200" height="800" rx="34" fill="url(#grid)"/>
+  <circle cx="830" cy="350" r="440" fill="url(#halo)"/>
+
+  <!-- Research interface on a laptop -->
+  <g transform="translate(150 185)">
+    <rect x="90" y="70" width="605" height="390" rx="25" fill="#07142c" stroke="#4abfff" stroke-opacity=".75" stroke-width="4"/>
+    <rect x="112" y="94" width="561" height="340" rx="14" fill="url(#screen)"/>
+    <rect x="135" y="117" width="210" height="18" rx="9" fill="#56d5ff" fill-opacity=".92"/>
+    <rect x="135" y="153" width="370" height="9" rx="4.5" fill="#b8d6ff" fill-opacity=".78"/>
+    <rect x="135" y="174" width="300" height="8" rx="4" fill="#89aee2" fill-opacity=".52"/>
+    <rect x="135" y="219" width="233" height="170" rx="14" fill="#0b1d3c" stroke="#315c9c" stroke-width="2"/>
+    <rect x="389" y="219" width="260" height="170" rx="14" fill="#0b1d3c" stroke="#315c9c" stroke-width="2"/>
+    <!-- Code and paper lines -->
+    <path d="M158 252h22m-22 25h112m-112 25h91m-91 25h105m-105 25h72" fill="none" stroke="#75cfff" stroke-linecap="round" stroke-width="7" opacity=".86"/>
+    <circle cx="425" cy="259" r="8" fill="#50d5ff"/><rect x="446" y="253" width="158" height="11" rx="5" fill="#b7d3ff" opacity=".82"/>
+    <rect x="425" y="283" width="184" height="8" rx="4" fill="#8eadd9" opacity=".62"/>
+    <rect x="425" y="305" width="196" height="8" rx="4" fill="#8eadd9" opacity=".62"/>
+    <rect x="425" y="327" width="154" height="8" rx="4" fill="#8eadd9" opacity=".62"/>
+    <rect x="425" y="353" width="88" height="21" rx="10" fill="#126ed1"/>
+    <path d="M42 468h701l-62 52H102z" fill="#163a72" stroke="#3caaff" stroke-width="3"/>
+    <path d="M83 468h621" stroke="#6edaff" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- AI research network -->
+  <g fill="none" stroke="url(#glow)" stroke-width="5" opacity=".88">
+    <path d="M880 174l111 64 0 129-110 64-112-64V238z"/>
+    <path d="M880 174v128m111-64-111 64m111 65-111-65m1 193V302m-112-64 112 64m-112 129 112-129" opacity=".72"/>
+    <path d="M991 238l92-53m19 159 79-16m-190 169 62 81m-285-81-68 66m68-325-45-82" opacity=".45"/>
+  </g>
+  <g filter="url(#soft-glow)">
+    <circle cx="880" cy="174" r="17" fill="#51d5ff"/>
+    <circle cx="991" cy="238" r="15" fill="#397eff"/>
+    <circle cx="991" cy="367" r="15" fill="#51d5ff"/>
+    <circle cx="881" cy="431" r="17" fill="#397eff"/>
+    <circle cx="769" cy="367" r="15" fill="#51d5ff"/>
+    <circle cx="769" cy="238" r="15" fill="#397eff"/>
+    <circle cx="880" cy="302" r="38" fill="#0a2a5c" stroke="#7de8ff" stroke-width="5"/>
+  </g>
+  <text x="880" y="311" text-anchor="middle" fill="#e9f9ff" font-family="Arial, sans-serif" font-size="25" font-weight="700">AI</text>
+  <g transform="translate(1038 480)">
+    <rect width="112" height="136" rx="14" fill="#102d5a" stroke="#4cc9ff" stroke-width="3"/>
+    <path d="M24 36h64m-64 22h64m-64 22h44" stroke="#b6d8ff" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="76" cy="105" r="12" fill="#37c7ff"/>
+  </g>
+  <circle cx="724" cy="150" r="8" fill="#64dcff"/>
+  <circle cx="1142" cy="251" r="7" fill="#64dcff"/>
+  <circle cx="1005" cy="665" r="9" fill="#3478ff"/>
+  <path d="M703 675h270" stroke="#51bdff" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+</svg>

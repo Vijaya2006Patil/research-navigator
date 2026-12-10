@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../authContext.jsx";
+import PageHero from "../components/PageHero.jsx";
 
 export default function AuthPage() {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const isSignup = pathname === "/signup";
+  const [name, setName] = useState("");
+  const [designation, setDesignation] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -16,6 +19,8 @@ export default function AuthPage() {
 
   useEffect(() => {
     setEmail("");
+    setName("");
+    setDesignation("");
     setPassword("");
     setConfirmPassword("");
     setError("");
@@ -32,7 +37,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       if (isSignup) {
-        await api.register({ email, password });
+        await api.register({ name, designation, email, password });
       } else {
         await api.login({ email, password });
       }
@@ -46,8 +51,9 @@ export default function AuthPage() {
   }
 
   return (
-    <section className="section">
-      <div className="container auth-container">
+    <section className="section auth-page">
+      <div className="container auth-layout">
+        <PageHero image="home" eyebrow="A CLEARER WAY TO DO RESEARCH" title={isSignup ? "Make space for your next big idea." : "Welcome back to your research desk."} description="Save your plans, keep learning, and move your research forward." className="auth-visual" />
         <form className="form auth-form" onSubmit={submit}>
           <h1>{isSignup ? "Create your account" : "Log in"}</h1>
           <p className="muted">
@@ -55,6 +61,18 @@ export default function AuthPage() {
               ? "Create an account to keep your saved research plans connected to your login."
               : "Log in to access research plans saved to your account."}
           </p>
+          {isSignup && (
+            <>
+              <label className="field">
+                <span>Your name</span>
+                <input type="text" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required />
+              </label>
+              <label className="field">
+                <span>Designation</span>
+                <input type="text" autoComplete="organization-title" value={designation} onChange={(event) => setDesignation(event.target.value)} maxLength={120} placeholder="e.g. Student, Research Scholar" required />
+              </label>
+            </>
+          )}
           <label className="field">
             <span>Email address</span>
             <input

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, downloadBlob } from "../api.js";
 import { useChatContext } from "../chatContext.jsx";
 import PlanView from "../components/PlanView.jsx";
+import PageHero from "../components/PageHero.jsx";
 
 export default function SavedPlans() {
   const { setContext } = useChatContext();
@@ -39,9 +40,10 @@ export default function SavedPlans() {
   }
 
   return (
-    <section className="section">
-      <div className="container narrow">
-        <h1>Saved plans</h1>
+    <section className="section saved-page">
+      <div className="container">
+        <PageHero image="saved" eyebrow="YOUR WORKSPACE" title="Saved plans." description="Your research roadmaps, ready whenever you want to pick up where you left off." />
+        <div className="saved-content">
         {error && <p className="alert" role="alert">{error}</p>}
         {items === null && <p>Loading your plans...</p>}
         {items && items.length === 0 && !error && (
@@ -70,6 +72,7 @@ export default function SavedPlans() {
             </li>
           ))}
         </ul>
+        </div>
       </div>
     </section>
   );

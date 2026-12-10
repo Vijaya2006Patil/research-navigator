@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import PageHero from "../components/PageHero.jsx";
 
 const PAGES = [
   { to: "/learn", name: "Learn", text: "Understand what a research paper is, the steps involved, the do's and don'ts, how to start and the rules to follow. Pick your level and the explanation adapts." },
@@ -8,37 +9,18 @@ const PAGES = [
   { to: "/saved-plans", name: "Saved Plans", text: "Every plan you save is stored here, so you can read it again, download it or delete it." },
 ];
 
-const PREVIEW = [
-  ["Weeks 1-2", "Read and choose your question"],
-  ["Weeks 3-5", "Collect data and set up the method"],
-  ["Weeks 6-9", "Run experiments and analyse results"],
-  ["Weeks 10-12", "Write, revise and submit"],
-];
-
 export default function Home() {
   return (
     <>
-      <section className="hero">
-        <div className="container hero-grid">
-          <div>
-            <h1>Start your first research paper with a clear plan.</h1>
-            <p className="lead">
-              Research Navigator explains how research works, builds a step-by-step roadmap for your own topic,
-              and points you to real papers. An AI assistant on every page answers your questions.
-            </p>
-            <div className="row">
-              <Link to="/my-plan" className="btn btn-lg">Build my plan</Link>
+      <section className="hero home-hero">
+        <div className="container home-hero-layout home-hero-single">
+          <div className="home-hero-main">
+            <PageHero image="home" eyebrow="YOUR RESEARCH JOURNEY STARTS HERE" title="Start your first research paper with a clear plan." description="Research Navigator explains how research works, builds a step-by-step roadmap for your own topic, and points you to real papers. An AI assistant on every page answers your questions." className="home-photo-hero" />
+            <div className="row home-hero-actions">
+              <Link to="/my-plan" className="btn btn-lg">Build my plan <span aria-hidden="true">→</span></Link>
               <Link to="/learn" className="btn btn-ghost btn-lg">Learn the basics first</Link>
             </div>
           </div>
-          <aside className="preview" aria-label="Example roadmap">
-            <p className="preview-title">Example roadmap, 12 weeks</p>
-            <ol className="timeline compact">
-              {PREVIEW.map(([when, what]) => (
-                <li key={when}><span className="tag">{when}</span> {what}</li>
-              ))}
-            </ol>
-          </aside>
         </div>
       </section>
 

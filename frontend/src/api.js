@@ -74,6 +74,11 @@ export const api = {
 
   currentUser: () => json("/auth/me"),
 
+  updateProfile: (body) => json("/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  }),
+
   logout: () => post("/auth/logout", {}),
 
   chat: (body) => post("/chat", body),
@@ -93,8 +98,12 @@ export const api = {
   deletePlan: (id) =>
     json(`/plans/${id}`, { method: "DELETE" }),
 
-  searchPapers: (q) =>
-    json(`/papers?q=${encodeURIComponent(q)}`),
+  searchPapers: (q, sort = "relevance", fromYear = "", toYear = "") => {
+    const params = new URLSearchParams({ q, sort });
+    if (fromYear) params.set("from_year", fromYear);
+    if (toYear) params.set("to_year", toYear);
+    return json(`/papers?${params.toString()}`);
+  },
 
   planPdf: async (record) =>
     (

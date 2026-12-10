@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useChatContext } from "../chatContext.jsx";
+import PageHero from "../components/PageHero.jsx";
 
 const SITES = [
-  { name: "Google Scholar", url: "https://scholar.google.com", text: "Search papers, theses, books and citations across almost every subject." },
-  { name: "OpenAlex", url: "https://openalex.org", text: "A free, open catalogue of scholarly papers, authors and journals." },
-  { name: "arXiv", url: "https://arxiv.org", text: "Free preprints in computer science, mathematics, physics and more." },
-  { name: "Semantic Scholar", url: "https://www.semanticscholar.org", text: "AI-assisted paper search with short summaries and citation links." },
-  { name: "CORE", url: "https://core.ac.uk", text: "The world's largest collection of open access research papers." },
-  { name: "PubMed", url: "https://pubmed.ncbi.nlm.nih.gov", text: "Biomedical and life science papers from the US National Library of Medicine." },
-  { name: "IEEE Xplore", url: "https://ieeexplore.ieee.org", text: "Engineering, electronics and computer science papers and standards." },
-  { name: "DOAJ", url: "https://doaj.org", text: "A directory of free, peer-reviewed open access journals." },
+  { name: "Google Scholar", mark: "G", url: "https://scholar.google.com", text: "Search papers, theses, books and citations across almost every subject." },
+  { name: "OpenAlex", mark: "OA", url: "https://openalex.org", text: "A free, open catalogue of scholarly papers, authors and journals." },
+  { name: "Semantic Scholar", mark: "S", url: "https://www.semanticscholar.org", text: "AI-assisted paper search with short summaries and citation links." },
+  { name: "CORE", mark: "C", url: "https://core.ac.uk", text: "The world's largest collection of open access research papers." },
+  { name: "PubMed", mark: "PM", url: "https://pubmed.ncbi.nlm.nih.gov", text: "Biomedical and life science papers from the US National Library of Medicine." },
+  { name: "IEEE Xplore", mark: "IEEE", url: "https://ieeexplore.ieee.org", text: "Engineering, electronics and computer science papers and standards." },
+  { name: "DOAJ", mark: "D", url: "https://doaj.org", text: "A directory of free, peer-reviewed open access journals." },
 ];
 
 export default function Library() {
   const { setContext } = useChatContext();
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState("relevance");
+  const [fromYear, setFromYear] = useState("");
+  const [toYear, setToYear] = useState("");
   const [results, setResults] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [comparison, setComparison] = useState(null);
@@ -31,13 +34,18 @@ export default function Library() {
   async function search(e) {
     e.preventDefault();
     if (q.trim().length < 3) return setError("Type at least 3 characters.");
+    if (fromYear && toYear && Number(fromYear) > Number(toYear)) return setError("The starting year must be before or equal to the ending year.");
+    await loadPapers(q.trim(), sort, fromYear, toYear);
+  }
+
+  async function loadPapers(query, order, startYear = fromYear, endYear = toYear) {
     setLoading(true);
     setError("");
     setComparison(null);
     setSelectedIds([]);
     try {
-      const { papers } = await api.searchPapers(q.trim());
-      setResults(papers);
+      const { papers } = await api.searchPapers(query, order, startYear, endYear);
+      setResults((papers || []).filter((paper) => Number(paper.year) <= 2026));
     } catch (err) {
       setError(err.message);
       setResults(null);
@@ -45,6 +53,18 @@ export default function Library() {
       setLoading(false);
     }
   }
+
+  function changeSort(event) {
+    const nextSort = event.target.value;
+    setSort(nextSort);
+    if (q.trim().length >= 3 && results !== null) loadPapers(q.trim(), nextSort, fromYear, toYear);
+  }
+
+  const orderedResults = results && [...results].sort((a, b) => {
+    if (sort === "newest") return (Number(b.year) || 0) - (Number(a.year) || 0) || (Number(b.citations) || 0) - (Number(a.citations) || 0);
+    if (sort === "cited") return (Number(b.citations) || 0) - (Number(a.citations) || 0) || (Number(b.year) || 0) - (Number(a.year) || 0);
+    return 0;
+  });
 
   function togglePaper(id) {
     setSelectedIds((current) => {
@@ -77,22 +97,7 @@ export default function Library() {
   return (
     <section className="section library-page">
       <div className="container">
-        <header className="library-hero">
-          <div className="library-hero-copy">
-            <span className="library-kicker"><span aria-hidden="true" /> FIELD NOTES · RESEARCH LIBRARY</span>
-            <h1>Library<span className="library-period">.</span></h1>
-            <p className="library-lead">A thoughtful starting point for your next research question.</p>
-            <p className="library-hero-note">Open one of these websites to find research papers. Each link opens in a new tab.</p>
-          </div>
-          <div className="library-orbit" aria-hidden="true">
-            <span className="orbit-ring orbit-ring-one" />
-            <span className="orbit-ring orbit-ring-two" />
-            <span className="orbit-dot orbit-dot-one" />
-            <span className="orbit-dot orbit-dot-two" />
-            <span className="orbit-core"><svg viewBox="0 0 48 48"><path d="M10 12.5c5.5-2 11-.8 14 2.2v22c-3-3-8.5-4.2-14-2.2v-22Zm28 0c-5.5-2-11-.8-14 2.2v22c3-3 8.5-4.2 14-2.2v-22Z"/><path d="M15 18h5m-5 5h5m8-5h5m-5 5h5"/></svg></span>
-          </div>
-          <div className="library-hero-index"><span>01</span><span>Search · Read · Connect</span></div>
-        </header>
+        <PageHero image="library" eyebrow="FIELD NOTES · RESEARCH LIBRARY" title="Research begins with a good source." description="Open trusted websites or search real papers to find the research that moves your question forward." />
 
         <section className="library-sources" aria-labelledby="sources-heading">
           <div className="library-section-heading">
@@ -102,7 +107,8 @@ export default function Library() {
           <div className="grid3 library-sites">
           {SITES.map((s) => (
             <a key={s.name} className="card card-link site" href={s.url} target="_blank" rel="noopener noreferrer">
-              <span className="site-topline"><span className="site-spark" aria-hidden="true">↗</span><span>OPEN RESOURCE</span></span>
+              <span className="site-logo" aria-hidden="true">{s.mark}</span>
+              <span className="site-topline"><span className="site-spark" aria-hidden="true">●</span><span>OPEN RESOURCE</span></span>
               <h3>{s.name}<span className="site-arrow" aria-hidden="true">↗</span></h3>
               <p>{s.text}</p>
               <span className="host">{new URL(s.url).hostname.replace("www.", "")}</span>
@@ -119,16 +125,29 @@ export default function Library() {
           <p className="muted library-search-intro">Search real papers from OpenAlex, then use the Research Gap Assistant to compare selected abstracts.</p>
           <form className="search library-search" onSubmit={search}>
             <label className="library-search-input"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. transfer learning for image classification" aria-label="Search papers" /></label>
+            <label className="library-year-label">From year
+              <input type="number" min="1900" max="2026" value={fromYear} onChange={(e) => setFromYear(e.target.value)} placeholder="Any" aria-label="From year" />
+            </label>
+            <label className="library-year-label">To year
+              <input type="number" min="1900" max="2026" value={toYear} onChange={(e) => setToYear(e.target.value)} placeholder="Any" aria-label="To year" />
+            </label>
+            <label className="library-sort-label">Sort by
+              <select className="library-sort" value={sort} onChange={changeSort} aria-label="Sort papers by" disabled={loading}>
+                <option value="relevance">Most relevant</option>
+                <option value="newest">Newest</option>
+                <option value="cited">Most cited</option>
+              </select>
+            </label>
             <button className="btn library-search-button" disabled={loading}>{loading ? <><span className="search-spinner" aria-hidden="true" />Searching...</> : <>Search papers <span aria-hidden="true">→</span></>}</button>
           </form>
           {error && <p className="alert" role="alert">{error}</p>}
           {results && results.length === 0 && <p>No papers found. Try different words.</p>}
           {results && results.length > 0 && (
             <>
-              <div className="results-heading"><div><span className="library-overline">YOUR SEARCH RESULTS</span><h3>Research Gap Assistant</h3></div><span className="result-count">{results.length} papers found</span></div>
+              <div className="results-heading"><div><span className="library-overline">YOUR SEARCH RESULTS</span><h3>Research Gap Assistant</h3></div><span className="result-count">{results.length} papers found{results.length === 200 ? " · showing first 200" : ""}</span></div>
               <p className="muted">Select 2–6 papers to compare available abstracts, repeated limitations, and under-explored combinations.</p>
               <ul className="papers big">
-                {results.map((p, i) => {
+                {orderedResults.map((p, i) => {
                   const id = p.id || p.url || p.title;
                   return (
                     <li key={id}>
