@@ -98,7 +98,7 @@ export const api = {
   deletePlan: (id) =>
     json(`/plans/${id}`, { method: "DELETE" }),
 
-  searchPapers: (q, sort = "relevance", fromYear = "", toYear = "") => {
+  searchPapers: (q, sort = "general", fromYear = "", toYear = "") => {
     const params = new URLSearchParams({ q, sort });
     if (fromYear) params.set("from_year", fromYear);
     if (toYear) params.set("to_year", toYear);

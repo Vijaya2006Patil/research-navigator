@@ -8,7 +8,7 @@ Core pages: **Home, Learn, Topic Finder, My Plan, Library, and Saved Plans**, wi
 | Backend | Python Flask (REST API) |
 | Database | MongoDB when available, with local SQLite fallback for accounts and saved plans |
 | AI | Google Gemini API (chatbot, level-based explanations, personalised plans) |
-| Papers | OpenAlex API |
+| Papers | OpenAlex API, with Crossref DOI search as a fallback |
 | Plan PDF | ReportLab (server side) |
 | Version control | Git and GitHub |
 
@@ -71,5 +71,6 @@ git push -u origin main
 - **"GEMINI_API_KEY is not set"**: create `backend/.env` and restart Flask.
 - **"Gemini rejected the request"**: check the key, or set `GEMINI_MODEL` in `.env` to a model name currently listed in Google AI Studio.
 - Gemini calls use `GEMINI_FALLBACK_MODEL` after transient overloads; set it to another model enabled for your API key. Calls use short retries and briefly avoid a model that just returned a server error.
+- Paper searches try OpenAlex first and retry transient GET failures. If OpenAlex is unreachable, the backend searches Crossref and returns DOI-backed records. If both indexes are blocked, check outbound HTTPS/DNS access from the backend host; local browser internet access alone is not enough.
 - **Accounts or saved plans cannot be stored**: MongoDB is optional for local development; if it is unavailable when the backend starts, the backend automatically uses `backend/plans.sqlite3`. Restart Flask after changing database configuration.
 # research-navigator-

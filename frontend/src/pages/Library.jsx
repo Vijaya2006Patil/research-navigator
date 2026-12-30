@@ -16,7 +16,7 @@ const SITES = [
 export default function Library() {
   const { setContext } = useChatContext();
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState("relevance");
+  const [sort, setSort] = useState("general");
   const [fromYear, setFromYear] = useState("");
   const [toYear, setToYear] = useState("");
   const [results, setResults] = useState(null);
@@ -62,7 +62,8 @@ export default function Library() {
 
   const orderedResults = results && [...results].sort((a, b) => {
     if (sort === "newest") return (Number(b.year) || 0) - (Number(a.year) || 0) || (Number(b.citations) || 0) - (Number(a.citations) || 0);
-    if (sort === "cited") return (Number(b.citations) || 0) - (Number(a.citations) || 0) || (Number(b.year) || 0) - (Number(a.year) || 0);
+    if (sort === "oldest") return (Number(a.year) || 0) - (Number(b.year) || 0) || (Number(b.citations) || 0) - (Number(a.citations) || 0);
+    if (sort === "general") return (Number(b.relevance_score) || 0) - (Number(a.relevance_score) || 0);
     return 0;
   });
 
@@ -119,10 +120,10 @@ export default function Library() {
 
         <section className="block search-block library-search-panel" aria-labelledby="paper-search-heading">
           <div className="library-section-heading search-heading">
-            <div><span className="library-overline">OPENALEX · LIVE PAPER SEARCH</span><h2 id="paper-search-heading">Search papers and explore research gaps</h2></div>
+            <div><span className="library-overline">OPENALEX + CROSSREF · LIVE PAPER SEARCH</span><h2 id="paper-search-heading">Search papers and explore research gaps</h2></div>
             <span className="search-index" aria-hidden="true">02 <span>—</span> 03</span>
           </div>
-          <p className="muted library-search-intro">Search real papers from OpenAlex, then use the Research Gap Assistant to compare selected abstracts.</p>
+          <p className="muted library-search-intro">Search real scholarly records. If OpenAlex is unavailable, the library tries Crossref, then you can compare selected abstracts.</p>
           <form className="search library-search" onSubmit={search}>
             <label className="library-search-input"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. transfer learning for image classification" aria-label="Search papers" /></label>
             <label className="library-year-label">From year
@@ -133,9 +134,9 @@ export default function Library() {
             </label>
             <label className="library-sort-label">Sort by
               <select className="library-sort" value={sort} onChange={changeSort} aria-label="Sort papers by" disabled={loading}>
-                <option value="relevance">Most relevant</option>
+                <option value="general">In general</option>
                 <option value="newest">Newest</option>
-                <option value="cited">Most cited</option>
+                <option value="oldest">Oldest</option>
               </select>
             </label>
             <button className="btn library-search-button" disabled={loading}>{loading ? <><span className="search-spinner" aria-hidden="true" />Searching...</> : <>Search papers <span aria-hidden="true">→</span></>}</button>
@@ -162,7 +163,7 @@ export default function Library() {
                         <span>
                           <a href={p.open_access_url || p.url} target="_blank" rel="noopener noreferrer">{p.title}</a>
                           <span className="muted paper-details">
-                            {p.year} {p.authors?.length ? `- ${p.authors.join(", ")}` : ""} - {p.citations} citations
+                            {p.year} - {p.source || "OpenAlex"} {p.authors?.length ? `- ${p.authors.join(", ")}` : ""} - {p.citations} citations
                             {p.open_access_url ? " - free to read" : ""}
                             {p.abstract ? " - abstract available" : " - no abstract available; cannot compare"}
                           </span>

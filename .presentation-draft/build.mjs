@@ -1,21 +1,21 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Presentation, PresentationFile } from "file:///C:/Program%20Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1208-852-0_26.1208.852.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/@oai/artifact-tool/dist/artifact_tool.mjs";
-import { resolvePresentationFont } from "file:///C:/Users/dell/.codex/plugins/cache/openai-primary-runtime/presentations/26.1208.11412/skills/Presentations/container_tools/artifact_tool_utils.mjs";
-import { defineLayoutSlot, fillLayoutSlot, addSlideNumber } from "file:///C:/Users/dell/.codex/plugins/cache/openai-primary-runtime/presentations/26.1208.11412/skills/Presentations/container_tools/native_layout_slots.mjs";
+import { Presentation, PresentationFile } from "file:///C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1210-742-0_26.1210.742.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/@oai/artifact-tool/dist/artifact_tool.mjs";
+import { resolvePresentationFont } from "file:///C:/Users/dell/.codex/plugins/cache/openai-primary-runtime/presentations/26.1210.11222/skills/presentations/container_tools/artifact_tool_utils.mjs";
+import { defineLayoutSlot, fillLayoutSlot, addSlideNumber } from "file:///C:/Users/dell/.codex/plugins/cache/openai-primary-runtime/presentations/26.1210.11222/skills/presentations/container_tools/native_layout_slots.mjs";
 
-const W=1280,H=720,OUT=path.resolve("deliverables/Research_Navigator_Mini_Project.pptx"),DRAFT=path.resolve(".presentation-draft");
-const C={bg:"#07152D",panel:"#0D2041",panel2:"#102951",blue:"#167BFF",cyan:"#35C5FF",white:"#F3F7FF",muted:"#A9BCD9",line:"#254675",pale:"#D8E8FF",green:"#6FE2C0",amber:"#FFC86B",red:"#FF8192"};
+const W=960,H=540,OUT=path.resolve("deliverables/Research_Navigator_Mini_Project.pptx"),DRAFT=path.resolve(".presentation-draft");
+const C={bg:"#040B1F",panel:"#07183A",panel2:"#0B2350",blue:"#087CFF",cyan:"#00C8F8",white:"#F5F8FF",muted:"#C5D4F0",line:"#225AAB",pale:"#E0EAFF",green:"#50E3B1",amber:"#FFC86B",red:"#FF8192",violet:"#753BFF"};
 const font=resolvePresentationFont();
 const deck=Presentation.create({slideSize:{width:W,height:H}});
 deck.theme.colorScheme={name:"Research Navigator Night",themeColors:{accent1:C.blue,accent2:C.cyan,accent3:C.green,accent4:C.amber,accent5:"#7F8CFF",accent6:C.red,bg1:C.bg,bg2:C.panel,tx1:C.white,tx2:C.muted,dk1:"#000000",dk2:C.bg,lt1:"#FFFFFF",lt2:C.pale,hlink:C.cyan,folHlink:"#B5A2FF"}};
 const master=deck.masters.add("Research Navigator Body Master"),layout=deck.layouts.add("Research Navigator Content"); layout.setParentLayoutId(master.id);
-const titleSlot=defineLayoutSlot(layout,{name:"Slide title",type:"title",index:0,position:{left:72,top:50,width:1136,height:58},style:{typeface:font,fontSize:"29pt",bold:true,color:C.white,verticalAlignment:"middle",insets:0,autoFit:"shrinkText"}});
-const subSlot=defineLayoutSlot(layout,{name:"Slide subtitle",type:"subtitle",index:1,position:{left:74,top:113,width:1128,height:42},style:{typeface:font,fontSize:"16pt",color:C.muted,verticalAlignment:"top",insets:0,autoFit:"shrinkText"}});
-master.shapes.add({geometry:"rect",name:"Top accent",position:{left:72,top:30,width:82,height:4},fill:C.cyan,line:{style:"solid",fill:"none",width:0}});
-master.shapes.add({geometry:"rect",name:"Footer rule",position:{left:72,top:678,width:1136,height:1},fill:C.line,line:{style:"solid",fill:"none",width:0}});
-const foot=master.shapes.add({geometry:"textbox",name:"Deck label",position:{left:74,top:685,width:440,height:20},fill:"none",line:{style:"solid",fill:"none",width:0}}); foot.text="RESEARCH NAVIGATOR  /  MINI PROJECT"; foot.text.style={typeface:font,fontSize:"9pt",bold:true,color:"#7790B5",insets:0,verticalAlignment:"middle"};
-addSlideNumber(master,{position:{left:1142,top:684,width:60,height:22},style:{typeface:font,fontSize:"10pt",bold:true,color:C.cyan,alignment:"right",verticalAlignment:"middle",insets:0}});
+const titleSlot=defineLayoutSlot(layout,{name:"Slide title",type:"title",index:0,position:{left:56,top:36,width:848,height:44},style:{typeface:font,fontSize:"24pt",bold:true,color:C.white,verticalAlignment:"middle",insets:0,autoFit:"shrinkText"}});
+const subSlot=defineLayoutSlot(layout,{name:"Slide subtitle",type:"subtitle",index:1,position:{left:56,top:77,width:848,height:30},style:{typeface:font,fontSize:"13pt",color:C.muted,verticalAlignment:"top",insets:0,autoFit:"shrinkText"}});
+master.shapes.add({geometry:"rect",name:"Top accent",position:{left:56,top:22,width:72,height:4},fill:C.cyan,line:{style:"solid",fill:"none",width:0}});
+master.shapes.add({geometry:"rect",name:"Footer rule",position:{left:56,top:508,width:848,height:1},fill:C.line,line:{style:"solid",fill:"none",width:0}});
+const foot=master.shapes.add({geometry:"textbox",name:"Deck label",position:{left:56,top:513,width:420,height:20},fill:"none",line:{style:"solid",fill:"none",width:0}}); foot.text="RESEARCH NAVIGATOR  /  MINI PROJECT"; foot.text.style={typeface:font,fontSize:"9pt",bold:true,color:"#7790B5",insets:0,verticalAlignment:"middle"};
+addSlideNumber(master,{position:{left:844,top:512,width:60,height:22},style:{typeface:font,fontSize:"10pt",bold:true,color:C.cyan,alignment:"right",verticalAlignment:"middle",insets:0}});
 
 function rect(s,n,x,y,w,h,fill,stroke="none",sw=0){return s.shapes.add({geometry:"rect",name:n,position:{left:x,top:y,width:w,height:h},fill,line:{style:"solid",fill:stroke,width:sw}})}
 function box(s,n,x,y,w,h,fill=C.panel,stroke=C.line,r=16){return s.shapes.add({geometry:"roundRect",name:n,position:{left:x,top:y,width:w,height:h},fill,line:{style:"solid",fill:stroke,width:1},borderRadius:r})}
@@ -27,7 +27,7 @@ function bullet(s,n,t,x,y,w,o={}){circ(s,n+" marker",x,y+9,8,o.marker||C.cyan,"n
 function tag(s,n,t,x,y,w,color=C.cyan){box(s,n,x,y,w,28,"#10345D","#1B4E7E",14);text(s,n+" label",t,x+6,y+3,w-12,22,{size:"10pt",bold:true,color,align:"center",valign:"middle"})}
 function arrow(s,n,x,y,w=38,h=20,fill=C.blue){s.shapes.add({geometry:"rightArrow",name:n,position:{left:x,top:y,width:w,height:h},fill,line:{style:"solid",fill:"none",width:0}})}
 function card(s,n,title,body,x,y,w,h,color=C.blue){box(s,n,x,y,w,h,C.panel,C.line,16);rect(s,n+" accent",x,y,5,h,color);text(s,n+" title",title,x+20,y+16,w-38,29,{size:"16pt",bold:true});text(s,n+" body",body,x+20,y+53,w-40,h-63,{size:"13pt",color:C.muted})}
-function body(title,subtitle){const s=deck.slides.add({layoutId:layout.id});s.background.fill=C.bg;fillLayoutSlot(s,titleSlot,title);fillLayoutSlot(s,subSlot,subtitle);return s}
+function body(title,subtitle){const s=deck.slides.add({layoutId:layout.id});s.background.fill=C.bg;fillLayoutSlot(s,titleSlot,title);fillLayoutSlot(s,subSlot,subtitle);s.shapes.add({geometry:"rect",name:"Left blue edge",position:{left:0,top:0,width:10,height:540},fill:C.blue,line:{style:"solid",fill:"none",width:0}});s.shapes.add({geometry:"rect",name:"Top cyan accent",position:{left:56,top:21,width:70,height:4},fill:C.cyan,line:{style:"solid",fill:"none",width:0}});s.shapes.add({geometry:"ellipse",name:"Violet glow",position:{left:886,top:16,width:54,height:54},fill:"#241757",line:{style:"solid",fill:"none",width:0}});s.shapes.add({geometry:"ellipse",name:"Glow inner",position:{left:905,top:34,width:18,height:18},fill:C.violet,line:{style:"solid",fill:"none",width:0}});return s}
 function notes(s,t){s.speakerNotes.text=t}
 
 // Cover: original editable research constellation artwork.
@@ -39,7 +39,7 @@ function notes(s,t){s.speakerNotes.text=t}
  pts.forEach((p,i)=>circ(s,"Research node "+i,p[0]-5,p[1]-5,i%3===0?13:9,i%3===0?C.cyan:C.blue,"none",0));
  box(s,"Book icon",950,243,145,107,"#123D78",C.cyan,16);rule(s,"Book spine",1021,259,2,"#8BDFFF",72);[275,289,303].forEach((y,i)=>{rule(s,"Book left line "+i,973,y,37,"#D9F4FF",2);rule(s,"Book right line "+i,1033,y,38,"#D9F4FF",2)});tag(s,"Book badge","AI + OPEN RESEARCH",955,362,136);
  text(s,"Cover eyebrow","STUDENT RESEARCH GUIDANCE PLATFORM",76,86,640,28,{size:"12pt",bold:true,color:C.cyan});
- text(s,"Cover title","Research\nNavigator",72,151,700,150,{size:"43pt",bold:true});
+ text(s,"Cover title","Research Navigator:\nAn AI Platform for Research\nPlanning, Learning, and\nPaper Discovery using NLP",72,145,700,166,{size:"23pt",bold:true});
  text(s,"Cover subtitle","A guided path from research idea\nto a clear, actionable plan",77,329,620,78,{size:"22pt",color:C.pale});rule(s,"Cover marker",78,435,64,C.cyan,4);
  text(s,"Team label","PROJECT TEAM",77,467,280,24,{size:"10pt",bold:true,color:C.cyan});
  text(s,"Team members","Vijaya Patil, Rohini Ambalajeri\nManjunath Jalikatti, Vishwanath Hiremath",77,500,595,56,{size:"15pt",color:C.muted});
@@ -101,7 +101,7 @@ function notes(s,t){s.speakerNotes.text=t}
 // 6 Flow diagram
 {
  const s=body("Flow Diagram","Requests pass from the React interface through Flask to the relevant AI, paper, or storage service");
- const xs=[76,341,606,871],y=243,w=220,h=155,stages=[["01","Student input","Idea, question, or plan details"],["02","React + Vite","Validate form and call API"],["03","Flask REST API","Authenticate and route request"],["04","Service response","Render guidance or results"]];
+ const xs=[56,265,474,683],y=179,w=176,h=122,stages=[["01","Student input","Idea, question, or plan details"],["02","React + Vite","Validate form and call API"],["03","Flask REST API","Authenticate and route request"],["04","Service response","Render guidance or results"]];
  stages.forEach((a,i)=>{box(s,"Flow step "+i,xs[i],y,w,h,i===2?"#102D58":C.panel,i===2?"#2E85E8":C.line,16);circ(s,"Flow step number "+i,xs[i]+16,y+16,34,"#123866",C.cyan,1);text(s,"Flow number "+i,a[0],xs[i]+16,y+22,34,21,{size:"10pt",bold:true,color:C.cyan,align:"center",valign:"middle"});text(s,"Flow title "+i,a[1],xs[i]+16,y+62,w-32,27,{size:"14pt",bold:true});text(s,"Flow detail "+i,a[2],xs[i]+16,y+99,w-32,43,{size:"11pt",color:C.muted});if(i<3)arrow(s,"Flow arrow "+i,xs[i]+w+10,y+68,35,20)});
  text(s,"Route by heading","ROUTE BY FEATURE",79,432,290,24,{size:"11pt",bold:true,color:C.cyan});
  [["Gemini","Chat, explanations, topics, plans, comparison",77,C.blue],["OpenAlex","Scholarly work metadata",468,C.cyan],["MongoDB / SQLite","Accounts and saved plans",859,C.green]].forEach((a,i)=>{box(s,"Flow service "+i,a[2],475,344,102,C.panel2,C.line,15);circ(s,"Flow service dot "+i,a[2]+17,499,15,a[3],"none",0);text(s,"Flow service name "+i,a[0],a[2]+46,490,282,26,{size:"14pt",bold:true});text(s,"Flow service use "+i,a[1],a[2]+46,527,282,34,{size:"11pt",color:C.muted})});
@@ -130,7 +130,7 @@ function notes(s,t){s.speakerNotes.text=t}
 {
  const s=body("Technologies Used","A client-server design connects the interface to AI, scholarly search, and persistence services");
  const tech=[["React 18","UI components and page state",C.cyan],["Vite","Frontend development and build",C.blue],["Python + Flask","REST API and application routes",C.green],["Google Gemini API","Chat, explanations, topics, plans, comparison",C.blue],["OpenAlex API","Scholarly work metadata and search",C.cyan],["MongoDB / SQLite","MongoDB when available, SQLite fallback",C.green],["ReportLab","Server-side PDF generation",C.amber],["HTTP-only sessions","Login and authenticated API access",C.cyan],["REST + JSON","Frontend and backend communication",C.blue]];
- tech.forEach((a,i)=>{let x=76+(i%3)*378,y=201+Math.floor(i/3)*130;box(s,"Tech card "+i,x,y,352,110,C.panel,C.line,15);circ(s,"Tech number circle "+i,x+17,y+19,42,"#123560",a[2],1.4);text(s,"Tech number "+i,String(i+1).padStart(2,"0"),x+17,y+28,42,21,{size:"10pt",bold:true,color:a[2],align:"center",valign:"middle"});text(s,"Tech name "+i,a[0],x+74,y+17,256,27,{size:"14pt",bold:true});text(s,"Tech explanation "+i,a[1],x+74,y+51,256,44,{size:"10.5pt",color:C.muted})});
+ tech.forEach((a,i)=>{let x=56+(i%3)*286,y=166+Math.floor(i/3)*98;box(s,"Tech card "+i,x,y,266,84,C.panel,C.line,15);circ(s,"Tech number circle "+i,x+14,y+14,34,"#123560",a[2],1.4);text(s,"Tech number "+i,String(i+1).padStart(2,"0"),x+14,y+21,34,18,{size:"10pt",bold:true,color:a[2],align:"center",valign:"middle"});text(s,"Tech name "+i,a[0],x+61,y+13,194,23,{size:"14pt",bold:true});text(s,"Tech explanation "+i,a[1],x+61,y+41,194,35,{size:"10.5pt",color:C.muted})});
  box(s,"Gemini config callout",76,603,1128,54,"#102B53","#1E4E82",12);text(s,"Gemini config","Gemini model is configured with GEMINI_MODEL. The backend code defaults to gemini-3.5-flash-lite.",94,615,1090,30,{size:"12pt",color:C.pale,valign:"middle"});notes(s,"Technology details from README.md, frontend/package.json, backend/requirements.txt, and backend/app.py. Gemini model default is configurable through the environment.");
 }
 // 10 Advantages and disadvantages
@@ -146,7 +146,7 @@ function notes(s,t){s.speakerNotes.text=t}
 {
  const s=body("Future Scope","Next steps can improve evidence quality, discovery controls, and student evaluation");
  const fut=[["Ground AI answers","Attach verified source passages and links to explanations.",C.cyan],["Expand discovery","Add year, access, field filters, and paginated search.",C.blue],["Evaluate with students","Measure task completion, clarity, accuracy, and usability.",C.green],["Improve planning support","Add milestone reminders and progress updates.",C.amber],["Strengthen accessibility","Test keyboard use, screen-reader labels, and contrast.",C.cyan],["Support more workflows","Add citation export and document import with privacy checks.",C.blue]];
- fut.forEach((a,i)=>{let x=76+(i%2)*570,y=202+Math.floor(i/2)*133;box(s,"Future card "+i,x,y,540,111,C.panel,C.line,15);circ(s,"Future number circle "+i,x+17,y+18,36,"#123560",a[2],1.3);text(s,"Future number "+i,String(i+1),x+17,y+25,36,20,{size:"10pt",bold:true,color:a[2],align:"center",valign:"middle"});text(s,"Future heading "+i,a[0],x+69,y+16,450,27,{size:"14pt",bold:true});text(s,"Future text "+i,a[1],x+69,y+52,450,42,{size:"11pt",color:C.muted})});
+ fut.forEach((a,i)=>{let x=56+(i%2)*430,y=166+Math.floor(i/2)*103;box(s,"Future card "+i,x,y,405,88,C.panel,C.line,15);circ(s,"Future number circle "+i,x+14,y+13,30,"#123560",a[2],1.3);text(s,"Future number "+i,String(i+1),x+14,y+20,30,18,{size:"10pt",bold:true,color:a[2],align:"center",valign:"middle"});text(s,"Future heading "+i,a[0],x+58,y+11,330,22,{size:"14pt",bold:true});text(s,"Future text "+i,a[1],x+58,y+40,330,35,{size:"11pt",color:C.muted})});
  text(s,"Future scope note","These are proposed enhancements, not current features.",78,622,1000,28,{size:"12pt",color:C.muted});notes(s,"Future-scope ideas are proposals based on current feature boundaries and literature on human review and AI reliability. They are not presented as implemented features.");
 }
 // 12 Conclusion
@@ -158,7 +158,15 @@ function notes(s,t){s.speakerNotes.text=t}
 }
 
 await fs.mkdir(DRAFT,{recursive:true});await fs.mkdir(path.dirname(OUT),{recursive:true});
-for(const [i,s] of deck.slides.items.entries()){
+const SCALE=0.75;
+for(const s of deck.slides.items){
+ const isCover=s.index===0; if(!isCover){s.placeholders.getItem("title").position={left:56,top:36,width:848,height:40};s.placeholders.getItem("subtitle").position={left:56,top:80,width:848,height:30};}
+ for(const sh of s.shapes.items){
+  if(sh.position){sh.position={left:sh.position.left*SCALE,top:sh.position.top*SCALE,width:sh.position.width*SCALE,height:sh.position.height*SCALE}}
+  if(sh.text){const st=sh.text.style;if(!isCover&&st&&typeof st==="object"&&st.fontSize&&sh.name!=="Slide title"&&sh.name!=="Slide subtitle"){const fs=String(st.fontSize);const m=fs.match(/^(\d+(?:\.\d+)?)(pt|px)$/);if(m){const value=Math.round(Number(m[1])*SCALE*2)/2;sh.text.style={...st,fontSize:`${value}${m[2]}`}}}}
+  if(sh.line&&typeof sh.line==="object"&&sh.line.width){sh.line={...sh.line,width:sh.line.width*SCALE}}
+ }
+}for(const [i,s] of deck.slides.items.entries()){
  const png=await deck.export({slide:s,format:"png",scale:1});await fs.writeFile(path.join(DRAFT,`slide-${String(i+1).padStart(2,"0")}.png`),new Uint8Array(await png.arrayBuffer()));
  const lay=await s.export({format:"layout"});await fs.writeFile(path.join(DRAFT,`slide-${String(i+1).padStart(2,"0")}.layout.json`),await lay.text());
 }

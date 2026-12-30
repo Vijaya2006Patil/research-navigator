@@ -6,6 +6,7 @@ and OpenAlex (real research papers).
 """
 import datetime
 from functools import wraps
+import html
 import io
 import json
 import os
@@ -19,6 +20,8 @@ import uuid
 from xml.sax.saxutils import escape
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from bson import ObjectId
 from bson.errors import InvalidId
 from dotenv import load_dotenv
@@ -44,6 +47,27 @@ GEMINI_COOLDOWN_LOCK = threading.Lock()
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 MONGO_DB = os.getenv("MONGO_DB", "research_navigator")
 OPENALEX_EMAIL = os.getenv("OPENALEX_EMAIL", "")
+
+
+def external_get_session():
+    """Retry idempotent metadata GETs briefly before switching paper indexes."""
+    retry = Retry(
+        total=2,
+        connect=2,
+        read=2,
+        status=1,
+        backoff_factor=0.4,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"GET"}),
+        respect_retry_after_header=True,
+    )
+    session = requests.Session()
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    session.headers.update({"User-Agent": "ResearchNavigator/1.0 (student research paper search)"})
+    return session
+
+
+PAPER_HTTP = external_get_session()
 
 app = Flask(__name__)
 
@@ -299,9 +323,18 @@ class GeminiError(Exception):
     pass
 
 
+class PaperSearchError(Exception):
+    pass
+
+
 @app.errorhandler(GeminiError)
 def handle_gemini(err):
     return jsonify(error=str(err)), 502
+
+
+@app.errorhandler(PaperSearchError)
+def handle_paper_search(err):
+    return jsonify(error=str(err)), 503
 
 
 @app.errorhandler(PyMongoError)
@@ -312,8 +345,8 @@ def handle_mongo(err):
 
 @app.errorhandler(requests.RequestException)
 def handle_requests(err):
-    app.logger.error("Network error: %s", err)
-    return jsonify(error="Could not reach an external service. Check your internet connection."), 502
+    app.logger.error("External service request failed: %s", err)
+    return jsonify(error="An external service could not be reached. Check your connection and try again."), 502
 
 
 # --------------------------------------------------------------------------
@@ -431,22 +464,44 @@ def reconstruct_abstract(index):
     return " ".join(words[pos] for pos in sorted(words))[:5000]
 
 
-def search_openalex(query, limit=5, sort="relevance_score:desc", from_year=None, to_year=None):
+def _search_stem(token):
+    """Lightly normalize common word endings for a simple relevance check."""
+    if len(token) > 5 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 6 and token.endswith("ing"):
+        token = token[:-3]
+        if len(token) > 2 and token[-1] == token[-2]:
+            token = token[:-1]
+        return token[:-1] + "y" if token.endswith("if") else token
+    if len(token) > 5 and token.endswith("ed"):
+        token = token[:-2]
+        if len(token) > 2 and token[-1] == token[-2]:
+            token = token[:-1]
+        return token
+    if len(token) > 4 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
+def search_openalex(query, limit=5, sort="relevance", from_year=None, to_year=None):
     # OpenAlex allows up to 200 results on a single works request.
     try:
         limit = max(1, min(int(limit), 200))
     except (TypeError, ValueError):
         limit = 5
     allowed_sorts = {
-        "relevance": "relevance_score:desc",
-        "newest": "publication_year:desc",
-        "cited": "cited_by_count:desc",
+        "general": "relevance_score:desc",
+        "relevance": "relevance_score:desc",  # Backward-compatible internal alias.
+        "newest": "publication_year:desc,relevance_score:desc",
+        "oldest": "publication_year:asc,relevance_score:desc",
     }
+    order = allowed_sorts.get(sort, allowed_sorts["general"])
     params = {
-        "search": query[:300],
+        # Search titles, abstracts and keywords, not arbitrary full text.
+        "search.title_abstract_keywords": query[:300],
         "per-page": limit,
-        "sort": allowed_sorts.get(sort, allowed_sorts["relevance"]),
-        "select": "id,title,publication_year,cited_by_count,doi,authorships,primary_location,open_access,abstract_inverted_index",
+        "sort": order,
+        "select": "id,title,publication_year,cited_by_count,doi,authorships,primary_location,open_access,abstract_inverted_index,relevance_score,keywords",
     }
     date_filters = []
     if from_year:
@@ -457,7 +512,7 @@ def search_openalex(query, limit=5, sort="relevance_score:desc", from_year=None,
         params["filter"] = ",".join(date_filters)
     if OPENALEX_EMAIL:
         params["mailto"] = OPENALEX_EMAIL
-    res = requests.get("https://api.openalex.org/works", params=params, timeout=20)
+    res = PAPER_HTTP.get("https://api.openalex.org/works", params=params, timeout=(5, 20))
     res.raise_for_status()
     papers = []
     for w in res.json().get("results", []):
@@ -484,9 +539,12 @@ def search_openalex(query, limit=5, sort="relevance_score:desc", from_year=None,
         papers.append(
             {
                 "id": work_id,
+                "source": "OpenAlex",
                 "title": title,
                 "year": year,
                 "citations": w.get("cited_by_count", 0),
+                "relevance_score": w.get("relevance_score", 0),
+                "keywords": w.get("keywords", []),
                 "authors": [a for a in authors if a],
                 "url": paper_url,
                 "open_access_url": oa.get("oa_url"),
@@ -496,13 +554,95 @@ def search_openalex(query, limit=5, sort="relevance_score:desc", from_year=None,
     return papers
 
 
+def search_crossref(query, limit=5, sort="general", from_year=None, to_year=None):
+    """Return real Crossref DOI records when OpenAlex cannot be reached."""
+    allowed_sorts = {
+        "general": ("score", "desc"),
+        "relevance": ("score", "desc"),
+        "newest": ("published", "desc"),
+        "oldest": ("published", "asc"),
+    }
+    crossref_sort, order = allowed_sorts.get(sort, allowed_sorts["general"])
+    params = {
+        "query.bibliographic": query[:300],
+        "rows": max(1, min(int(limit), 200)),
+        "sort": crossref_sort,
+        "order": order,
+        "select": "DOI,title,author,published,published-print,published-online,is-referenced-by-count,URL,abstract,subject",
+    }
+    date_filters = []
+    if from_year:
+        date_filters.append(f"from-pub-date:{int(from_year)}-01-01")
+    if to_year:
+        date_filters.append(f"until-pub-date:{int(to_year)}-12-31")
+    if date_filters:
+        params["filter"] = ",".join(date_filters)
+    if OPENALEX_EMAIL:
+        params["mailto"] = OPENALEX_EMAIL
+
+    response = PAPER_HTTP.get("https://api.crossref.org/works", params=params, timeout=(5, 20))
+    response.raise_for_status()
+    papers = []
+    for work in response.json().get("message", {}).get("items", []):
+        doi = str(work.get("DOI") or "").strip()
+        title = str((work.get("title") or [""])[0]).strip()
+        dates = work.get("published-online") or work.get("published-print") or work.get("published") or {}
+        date_parts = dates.get("date-parts") or []
+        try:
+            year = int(date_parts[0][0])
+        except (IndexError, TypeError, ValueError):
+            continue
+        if not title or not re.fullmatch(r"10\.\d{4,9}/\S+", doi):
+            continue
+
+        authors = []
+        for author in (work.get("author") or [])[:3]:
+            name = " ".join(part for part in (author.get("given"), author.get("family")) if part)
+            if name:
+                authors.append(name)
+        abstract = html.unescape(re.sub(r"<[^>]+>", " ", str(work.get("abstract") or "")))
+        abstract = re.sub(r"\s+", " ", abstract).strip()[:5000]
+        subjects = work.get("subject") or []
+        papers.append({
+            "id": f"https://doi.org/{doi}",
+            "source": "Crossref",
+            "title": title,
+            "year": year,
+            "citations": work.get("is-referenced-by-count", 0),
+            "relevance_score": work.get("score", 0),
+            "keywords": [{"display_name": subject} for subject in subjects if isinstance(subject, str)],
+            "authors": authors,
+            "url": work.get("URL") if str(work.get("URL") or "").startswith("https://") else f"https://doi.org/{doi}",
+            "open_access_url": None,
+            "abstract": abstract,
+        })
+    return papers
+
+
+def search_papers(query, limit=5, sort="general", from_year=None, to_year=None):
+    """Prefer OpenAlex; use Crossref's real DOI records after a network/API failure."""
+    try:
+        return search_openalex(query, limit, sort, from_year, to_year)
+    except requests.RequestException as openalex_error:
+        app.logger.warning("OpenAlex unavailable; trying Crossref paper search: %s", type(openalex_error).__name__)
+        try:
+            return search_crossref(query, limit, sort, from_year, to_year)
+        except requests.RequestException as crossref_error:
+            app.logger.error("Both paper indexes are unavailable: %s", type(crossref_error).__name__)
+            raise PaperSearchError(
+                "Paper indexes are temporarily unreachable. Check the backend server's internet access and try again."
+            ) from crossref_error
+
+
 @app.get("/api/papers")
 @login_required
 def papers_route():
     q = (request.args.get("q") or "").strip()
     if len(q) < 3:
         return jsonify(error="Type at least 3 characters to search."), 400
-    sort = request.args.get("sort", "relevance")
+    sort = request.args.get("sort", "general")
+    if sort not in {"general", "relevance", "newest", "oldest"}:
+        return jsonify(error="Choose General, Newest, or Oldest sorting."), 400
     max_paper_year = 2026
     years = {}
     for key in ("from_year", "to_year"):
@@ -519,13 +659,48 @@ def papers_route():
     # Apply the year bounds to both the OpenAlex query and the returned
     # publication_year field, so records newer than 2026 cannot leak through
     # if an external record has a date that disagrees with its year metadata.
-    papers = search_openalex(q, 200, sort, years["from_year"], years["to_year"])
+    papers = search_papers(q, 200, sort, years["from_year"], years["to_year"])
     papers = [
         paper for paper in papers
         if 1900 <= paper["year"] <= max_paper_year
         and (years["from_year"] is None or paper["year"] >= years["from_year"])
         and paper["year"] <= years["to_year"]
     ]
+    # Search only surface works whose title/abstract/keywords overlap most
+    # meaningful query words, and require a substantial match in the title
+    # or keywords so incidental abstract mentions do not dominate results.
+    stop_words = {"a", "an", "and", "for", "from", "in", "of", "on", "the", "to", "with", "using", "based"}
+    query_terms = [
+        _search_stem(term.lower()) for term in re.findall(r"[a-zA-Z0-9]+", q)
+        if len(term) > 2 and term.lower() not in stop_words
+    ]
+    if query_terms:
+        required_matches = max(1, (len(query_terms) * 3 + 4) // 5)
+        related = []
+        for paper in papers:
+            title_text = paper["title"].lower()
+            abstract_text = paper["abstract"].lower()
+            keyword_text = " ".join(
+                str(item.get("display_name") or item.get("keyword") or "").lower()
+                for item in paper.get("keywords", []) if isinstance(item, dict)
+            )
+            searchable_terms = {
+                _search_stem(term) for term in re.findall(r"[a-zA-Z0-9]+", f"{title_text} {abstract_text} {keyword_text}")
+            }
+            title_keyword_terms = {
+                _search_stem(term) for term in re.findall(r"[a-zA-Z0-9]+", f"{title_text} {keyword_text}")
+            }
+            matching_terms = sum(term in searchable_terms for term in query_terms)
+            title_keyword_matches = sum(term in title_keyword_terms for term in query_terms)
+            if matching_terms >= required_matches and title_keyword_matches >= required_matches:
+                related.append(paper)
+        papers = related
+
+    papers.sort(key=lambda paper: paper.get("relevance_score", 0), reverse=True)
+    if sort == "newest":
+        papers.sort(key=lambda paper: paper["year"], reverse=True)
+    elif sort == "oldest":
+        papers.sort(key=lambda paper: paper["year"])
     return jsonify(papers=papers)
 
 
@@ -564,14 +739,14 @@ def chat():
     user_text = message[:3000]
     if PAPER_WORDS.search(message):
         try:
-            found = search_openalex(message, 5)
+            found = search_papers(message, 5)
             if found:
                 lines = [
                     f"- {p['title']} ({p['year']}), {', '.join(p['authors']) or 'unknown authors'} - {p['url']}"
                     for p in found
                 ]
                 user_text += "\n\nPapers from OpenAlex (real, verified records you may mention):\n" + "\n".join(lines)
-        except requests.RequestException:
+        except (requests.RequestException, PaperSearchError):
             pass
     contents.append({"role": "user", "parts": [{"text": user_text}]})
 
@@ -825,7 +1000,7 @@ def generate_plan():
         raise GeminiError("The AI returned a plan in an unexpected format. Please click Generate again.")
 
     try:
-        papers = search_openalex(
+        papers = search_papers(
             plan["refined_title"] or title,
             200,
             "relevance",
@@ -838,7 +1013,7 @@ def generate_plan():
             # student's domain and fill the remaining slots with distinct,
             # verified OpenAlex works from 2026 or earlier.
             try:
-                broader = search_openalex(domain, 200, "relevance", to_year=2026)
+                broader = search_papers(domain, 200, "relevance", to_year=2026)
                 known_ids = {paper["id"] for paper in papers}
                 for paper in broader:
                     if paper["year"] <= 2026 and paper["id"] not in known_ids:
@@ -846,9 +1021,9 @@ def generate_plan():
                         known_ids.add(paper["id"])
                         if len(papers) == 20:
                             break
-            except requests.RequestException:
+            except (requests.RequestException, PaperSearchError):
                 pass
-    except requests.RequestException:
+    except (requests.RequestException, PaperSearchError):
         papers = []
 
     return jsonify(
